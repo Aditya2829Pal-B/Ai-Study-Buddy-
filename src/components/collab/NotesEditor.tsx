@@ -1,9 +1,10 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { BookOpen, Bold, Italic, Heading1, Heading2, List, ListOrdered, Code, Highlighter, FileUp, Loader2, PlayCircle, StopCircle } from 'lucide-react';
+import { BookOpen, Bold, Italic, Heading1, Heading2, List, ListOrdered, Code, Highlighter, FileUp, Loader2, PlayCircle, StopCircle, Mic, MicOff } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
+import { useDictation } from '../../hooks/useDictation';
 
 interface NotesEditorProps {
   text: string;
@@ -15,6 +16,13 @@ export const NotesEditor = memo(function NotesEditor({ text, handleTextChange, i
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const { isListening, toggleListening, hasSupport } = useDictation((transcript, isFinal) => {
+    if (isFinal && editor) {
+      editor.commands.focus('end');
+      editor.commands.insertContent(transcript + ' ');
+    }
+  });
 
   const editor = useEditor({
     extensions: [
@@ -113,6 +121,11 @@ export const NotesEditor = memo(function NotesEditor({ text, handleTextChange, i
             </div>
           </div>
           <div className="flex items-center gap-2">
+             {hasSupport && (
+               <button type="button" onClick={toggleListening} title={isListening ? "Stop dictation" : "Start dictation"} className={cn("flex items-center justify-center p-1.5 rounded-full transition", isListening ? "bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 animate-pulse" : "bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white")}>
+                 {isListening ? <Mic className="w-4 h-4" /> : <MicOff className="w-4 h-4" />}
+               </button>
+             )}
              <button type="button" onClick={toggleAudioSummary} title={isPlayingAudio ? "Stop Reading" : "Read Aloud"} className={cn("flex items-center justify-center p-1.5 rounded-full transition", isPlayingAudio ? "bg-rose-500/10 text-rose-400 hover:bg-rose-500/20" : "bg-blue-500/10 text-blue-400 hover:bg-blue-500/20")}>
                {isPlayingAudio ? <StopCircle className="w-4 h-4" /> : <PlayCircle className="w-4 h-4" />}
              </button>

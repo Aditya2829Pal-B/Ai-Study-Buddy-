@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Loader2, Mic, MicOff } from 'lucide-react';
 import { cn, fileToBase64 } from '../../lib/utils';
 import { UploadZone } from '../uploads/UploadZone';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useMaterialStore } from '../../stores/useMaterialStore';
 import { useHistoryStore } from '../../stores/useHistoryStore';
+import { useDictation } from '../../hooks/useDictation';
 
 interface MaterialSetupProps {
   onGenerating: (isGenerating: boolean) => void;
@@ -26,6 +27,13 @@ export function MaterialSetup({ onGenerating }: MaterialSetupProps) {
   const [syllabus, setSyllabus] = useState<File[]>([]);
   const [papers, setPapers] = useState<File[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
+
+  const { isListening, toggleListening, hasSupport } = useDictation((transcript, isFinal) => {
+    if (isFinal) {
+      const currentTopic = useMaterialStore.getState().topic;
+      setTopic(currentTopic + (currentTopic ? ' ' : '') + transcript);
+    }
+  });
 
   const handleGenerate = async () => {
     if (!user) {
@@ -100,7 +108,7 @@ export function MaterialSetup({ onGenerating }: MaterialSetupProps) {
           <label htmlFor="topic-input" className="text-xs font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-2">
             <span className="text-indigo-400 font-bold">01</span> / Module Vector
           </label>
-          <div className="relative group/input">
+          <div className="relative group/input flex items-center">
             <div className="absolute -inset-0.5 bg-gradient-to-r from-indigo-500/30 to-purple-500/30 rounded-2xl blur opacity-0 group-focus-within/input:opacity-100 transition duration-500" />
             <input
               id="topic-input"
@@ -108,8 +116,23 @@ export function MaterialSetup({ onGenerating }: MaterialSetupProps) {
               value={topic}
               onChange={(e) => setTopic(e.target.value)}
               placeholder="E.g. Advanced Cellular Automata"
-              className="relative w-full bg-black/40 backdrop-blur-xl border border-white/10 rounded-xl px-6 py-5 text-lg md:text-xl text-white focus:outline-none focus:border-indigo-400/50 transition-all font-medium placeholder:text-slate-600 shadow-inner hover:border-white/20"
+              className="relative w-full bg-black/40 backdrop-blur-xl border border-white/10 rounded-xl px-6 py-5 pr-14 text-lg md:text-xl text-white focus:outline-none focus:border-indigo-400/50 transition-all font-medium placeholder:text-slate-600 shadow-inner hover:border-white/20"
             />
+            {hasSupport && (
+              <button
+                type="button"
+                onClick={toggleListening}
+                className={cn(
+                  "absolute right-3 p-3 rounded-xl transition-all z-10",
+                  isListening 
+                    ? "bg-rose-500/20 text-rose-400 animate-pulse" 
+                    : "bg-white/5 text-slate-400 hover:text-white hover:bg-white/10"
+                )}
+                title={isListening ? "Stop dictation" : "Start dictation"}
+              >
+                {isListening ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
+              </button>
+            )}
           </div>
         </div>
 

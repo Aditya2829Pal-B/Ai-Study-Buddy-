@@ -1,221 +1,181 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { z } from 'zod';
-import { Loader2, X, Github, Mail, Key, User } from 'lucide-react';
-import { LoginSchema, RegisterSchema } from '../lib/schemas';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Mail, Lock, Loader2, User as UserIcon } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
+import { signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { auth, googleProvider } from '../lib/firebase';
 import { cn } from '../lib/utils';
+import { toast } from 'sonner';
 
 export function AuthModal() {
-  const { isAuthModalOpen, setAuthModalOpen, checkAuth } = useAuthStore();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [formData, setFormData] = useState({ email: '', password: '', name: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const { isAuthModalOpen, setAuthModalOpen } = useAuthStore();
+  const [isLogin, setIsLogin] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  useEffect(() => {
-    if (isAuthModalOpen) {
-      setFormData({ email: '', password: '', name: '' });
-      setErrors({});
-      setMode('login');
-    }
-  }, [isAuthModalOpen]);
-
-  if (!isAuthModalOpen) return null;
-
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrors({});
     setIsLoading(true);
-
     try {
-      if (mode === 'login') {
-        LoginSchema.parse(formData);
-        const res = await fetch('/api/auth/login', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: formData.email, password: formData.password })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        await checkAuth();
-        setAuthModalOpen(false);
+      if (isLogin) {
+        await signInWithEmailAndPassword(auth, email, password);
+        toast.success("Successfully logged in");
       } else {
-        RegisterSchema.parse(formData);
-        const res = await fetch('/api/auth/register', {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formData)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error);
-        await checkAuth();
-        setAuthModalOpen(false);
+        await createUserWithEmailAndPassword(auth, email, password);
+        // You might want to update the user profile with 'name' here
+        toast.success("Account created successfully");
       }
+      setAuthModalOpen(false);
     } catch (err: any) {
-      if (err && err.errors && Array.isArray(err.errors)) {
-        const newErrors: Record<string, string> = {};
-        err.errors.forEach((e: any) => {
-          if (e.path && e.path[0]) newErrors[e.path[0].toString()] = e.message;
-        });
-        setErrors(newErrors);
-      } else {
-        setErrors({ general: err.message || 'Authentication failed' });
-      }
+      toast.error(err.message || "Authentication failed");
     } finally {
       setIsLoading(false);
     }
   };
 
-  const startOAuth = async () => {
+  const handleGoogleSignIn = async () => {
     try {
-      const res = await fetch('/api/auth/oauth/url?redirectUri=' + encodeURIComponent(window.location.origin + '/auth/callback'));
-      const data = await res.json();
-      
-      const width = 600;
-      const height = 700;
-      const left = window.screen.width / 2 - width / 2;
-      const top = window.screen.height / 2 - height / 2;
-      
-      const authWindow = window.open(
-        data.url,
-        'oauth_popup',
-        `width=${width},height=${height},left=${left},top=${top}`
-      );
-
-      const handleMessage = async (event: MessageEvent) => {
-        if (!event.origin.includes('localhost') && !event.origin.endsWith('.run.app')) return;
-        if (event.data?.type === 'OAUTH_AUTH_SUCCESS') {
-          window.removeEventListener('message', handleMessage);
-          await checkAuth();
-          setAuthModalOpen(false);
-        }
-      };
-      window.addEventListener('message', handleMessage);
-    } catch (error) {
-      console.error(error);
-      setErrors({ general: 'OAuth failed to initialize' });
+      await signInWithPopup(auth, googleProvider);
+      toast.success("Successfully logged in with Google");
+      setAuthModalOpen(false);
+    } catch (err: any) {
+      toast.error(err.message || "Google Sign-In failed");
     }
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setAuthModalOpen(false)} />
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="relative w-full max-w-md overflow-hidden bg-[#0a0a0a] border border-white/10 rounded-[2rem] shadow-2xl z-10"
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 via-transparent to-rose-500/10 pointer-events-none" />
-        
-        <button 
-          onClick={() => setAuthModalOpen(false)}
-          className="absolute top-6 right-6 text-slate-400 hover:text-white transition-colors z-20"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="p-10 z-10 relative">
-          <div className="text-center mb-8">
-            <h2 className="text-3xl font-extrabold text-white tracking-tight mb-2">
-              {mode === 'login' ? 'Welcome Back' : 'Join Us'}
-            </h2>
-            <p className="text-sm text-slate-400">
-              {mode === 'login' ? 'Sign in to access your library' : 'Create an account to start sharing'}
-            </p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {errors.general && (
-              <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 text-xs font-medium text-center">
-                {errors.general}
-              </div>
-            )}
-
-            {mode === 'register' && (
-              <div className="space-y-1 relative">
-                <div className="absolute left-4 top-[1.1rem] text-slate-500">
-                  <User className="w-4 h-4" />
-                </div>
-                <input
-                  type="text"
-                  placeholder="Full Name"
-                  value={formData.name}
-                  onChange={(e) => setFormData(p => ({ ...p, name: e.target.value }))}
-                  className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-11 pr-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-medium"
-                />
-                {errors.name && <p className="text-rose-400 text-xs pl-2">{errors.name}</p>}
-              </div>
-            )}
-
-            <div className="space-y-1 relative">
-              <div className="absolute left-4 top-[1.1rem] text-slate-500">
-                <Mail className="w-4 h-4" />
-              </div>
-              <input
-                type="email"
-                placeholder="Email Address"
-                value={formData.email}
-                onChange={(e) => setFormData(p => ({ ...p, email: e.target.value }))}
-                className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-11 pr-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-medium"
-              />
-              {errors.email && <p className="text-rose-400 text-xs pl-2">{errors.email}</p>}
-            </div>
-
-            <div className="space-y-1 relative">
-              <div className="absolute left-4 top-[1.1rem] text-slate-500">
-                <Key className="w-4 h-4" />
-              </div>
-              <input
-                type="password"
-                placeholder="Password"
-                value={formData.password}
-                onChange={(e) => setFormData(p => ({ ...p, password: e.target.value }))}
-                className="w-full bg-white/5 border border-white/10 rounded-2xl py-3 pl-11 pr-4 text-sm text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition-all font-medium"
-              />
-              {errors.password && <p className="text-rose-400 text-xs pl-2">{errors.password}</p>}
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-4 mt-2 rounded-2xl bg-indigo-600 text-white font-bold text-sm tracking-wide hover:bg-indigo-500 transition-colors shadow-lg shadow-indigo-900/30 flex justify-center items-center gap-2"
-            >
-              {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {mode === 'login' ? 'Sign In' : 'Create Account'}
-            </button>
-          </form>
-
-          <div className="my-6 relative flex items-center">
-            <div className="flex-1 border-t border-white/10"></div>
-            <span className="flex-shrink-0 px-4 text-xs font-medium text-slate-500 uppercase tracking-widest">Or continue with</span>
-            <div className="flex-1 border-t border-white/10"></div>
-          </div>
-
-          <button
-            type="button"
-            onClick={startOAuth}
-            className="w-full relative py-4 rounded-2xl bg-white text-black font-bold text-sm tracking-wide hover:bg-slate-200 transition-colors flex justify-center items-center gap-3"
+    <AnimatePresence>
+      {isAuthModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setAuthModalOpen(false)}
+          />
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="relative w-full max-w-md bg-[#0A0A0A] border border-white/10 rounded-2xl p-8 overflow-hidden"
           >
-            <Github className="w-5 h-5" />
-            Google / GitHub
-          </button>
-
-          <p className="mt-8 text-center text-xs text-slate-500 font-medium">
-            {mode === 'login' ? "Don't have an account? " : "Already have an account? "}
+            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/10 via-transparent to-purple-500/10 opacity-50" />
+            
             <button
-              type="button"
-              onClick={() => setMode(mode === 'login' ? 'register' : 'login')}
-              className="text-indigo-400 font-bold hover:text-indigo-300 transition-colors underline decoration-indigo-400/30 underline-offset-4"
+              onClick={() => setAuthModalOpen(false)}
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white transition-colors"
             >
-              {mode === 'login' ? 'Sign Up' : 'Log In'}
+              <X className="w-5 h-5" />
             </button>
-          </p>
+
+            <div className="relative z-10 space-y-6">
+              <div className="text-center space-y-2">
+                <h2 className="text-2xl font-bold text-white">
+                  {isLogin ? 'Welcome Back' : 'Create Account'}
+                </h2>
+                <p className="text-slate-400 text-sm">
+                  {isLogin 
+                    ? 'Enter your credentials to access your workspace' 
+                    : 'Start generating intelligent study materials today'}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                className="w-full flex items-center justify-center gap-3 py-3 px-4 bg-white text-black font-semibold rounded-xl hover:bg-slate-100 transition-colors"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.58c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                </svg>
+                Continue with Google
+              </button>
+
+              <div className="relative">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-white/10" />
+                </div>
+                <div className="relative flex justify-center text-xs uppercase">
+                  <span className="bg-[#0A0A0A] px-2 text-slate-500">Or continue with email</span>
+                </div>
+              </div>
+
+              <form onSubmit={handleEmailAuth} className="space-y-4">
+                {!isLogin && (
+                  <div className="space-y-1">
+                    <label className="text-xs font-medium text-slate-400">Full Name</label>
+                    <div className="relative">
+                      <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                      <input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
+                        placeholder="John Doe"
+                      />
+                    </div>
+                  </div>
+                )}
+                
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-400">Email</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
+                      placeholder="john@example.com"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-slate-400">Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-white/5 border border-white/10 rounded-xl py-2.5 pl-10 pr-4 text-white placeholder:text-slate-600 focus:outline-none focus:border-indigo-500 transition-colors"
+                      placeholder="••••••••"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full py-3 bg-indigo-500 hover:bg-indigo-600 text-white font-semibold rounded-xl transition-colors flex items-center justify-center gap-2"
+                >
+                  {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : null}
+                  {isLogin ? 'Sign In' : 'Create Account'}
+                </button>
+              </form>
+
+              <div className="text-center">
+                <button
+                  onClick={() => setIsLogin(!isLogin)}
+                  className="text-sm text-slate-400 hover:text-white transition-colors"
+                >
+                  {isLogin ? "Don't have an account? Sign up" : 'Already have an account? Sign in'}
+                </button>
+              </div>
+            </div>
+          </motion.div>
         </div>
-      </motion.div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }

@@ -1,9 +1,13 @@
 import { create } from 'zustand';
+import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { useHistoryStore } from './useHistoryStore';
 
 interface User {
   id: string;
   email: string;
   name?: string;
+  photoURL?: string;
 }
 
 interface AuthState {
@@ -13,7 +17,7 @@ interface AuthState {
   setUser: (user: User | null) => void;
   setLoading: (loading: boolean) => void;
   setAuthModalOpen: (isOpen: boolean) => void;
-  checkAuth: () => Promise<void>;
+  initAuthListener: () => void;
   logout: () => Promise<void>;
 }
 
@@ -24,22 +28,28 @@ export const useAuthStore = create<AuthState>((set) => ({
   setUser: (user) => set({ user }),
   setLoading: (loading) => set({ isLoading: loading }),
   setAuthModalOpen: (isOpen) => set({ isAuthModalOpen: isOpen }),
-  checkAuth: async () => {
-    try {
-      const res = await fetch('/api/auth/me', { credentials: 'include' });
-      if (res.ok) {
-        const data = await res.json();
-        set({ user: data.user, isLoading: false });
+  initAuthListener: () => {
+    onAuthStateChanged(auth, (firebaseUser: FirebaseUser | null) => {
+      if (firebaseUser) {
+        set({
+          user: {
+            id: firebaseUser.uid,
+            email: firebaseUser.email || '',
+            name: firebaseUser.displayName || '',
+            photoURL: firebaseUser.photoURL || '',
+          },
+          isLoading: false
+        });
+        useHistoryStore.getState().fetchSessions();
       } else {
         set({ user: null, isLoading: false });
+        useHistoryStore.getState().clearHistory();
       }
-    } catch {
-      set({ user: null, isLoading: false });
-    }
+    });
   },
   logout: async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      await signOut(auth);
       set({ user: null });
     } catch (e) {
       console.error(e);

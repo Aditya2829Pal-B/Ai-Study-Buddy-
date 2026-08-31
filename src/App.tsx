@@ -20,12 +20,12 @@ import { Loader2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 
 function AppContent() {
-  const { checkAuth, isLoading } = useAuthStore();
+  const { initAuthListener, isLoading } = useAuthStore();
   const { isPremiumModalOpen, setIsPremiumModalOpen, setIsPremium } = useAppStore();
 
   useEffect(() => {
-    checkAuth();
-  }, [checkAuth]);
+    initAuthListener();
+  }, [initAuthListener]);
 
   if (isLoading) {
     return (

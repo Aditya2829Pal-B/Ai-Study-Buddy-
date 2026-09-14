@@ -1,3 +1,4 @@
+import { useStreakStore } from './useStreakStore';
 import { create } from 'zustand';
 import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
 import { auth } from '../lib/firebase';
@@ -41,9 +42,13 @@ export const useAuthStore = create<AuthState>((set) => ({
           isLoading: false
         });
         useHistoryStore.getState().fetchSessions();
+        useStreakStore.getState().fetchStreak().then(() => {
+          useStreakStore.getState().logActivity();
+        });
       } else {
         set({ user: null, isLoading: false });
         useHistoryStore.getState().clearHistory();
+        useStreakStore.getState().clearStreak();
       }
     });
   },

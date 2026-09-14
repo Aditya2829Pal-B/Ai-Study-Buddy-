@@ -1,3 +1,4 @@
+import { useGoalStore } from './useGoalStore';
 import { useStreakStore } from './useStreakStore';
 import { create } from 'zustand';
 import { onAuthStateChanged, signOut, User as FirebaseUser } from 'firebase/auth';
@@ -42,6 +43,7 @@ export const useAuthStore = create<AuthState>((set) => ({
           isLoading: false
         });
         useHistoryStore.getState().fetchSessions();
+        useGoalStore.getState().fetchGoal();
         useStreakStore.getState().fetchStreak().then(() => {
           useStreakStore.getState().logActivity();
         });
@@ -49,6 +51,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         set({ user: null, isLoading: false });
         useHistoryStore.getState().clearHistory();
         useStreakStore.getState().clearStreak();
+        useGoalStore.getState().clearGoalData();
       }
     });
   },

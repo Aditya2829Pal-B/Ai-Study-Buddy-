@@ -1,3 +1,4 @@
+import { useGoalStore } from './stores/useGoalStore';
 import React, { useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { Home as Dashboard } from './pages/Home';
@@ -20,6 +21,41 @@ import { Loader2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 
 function AppContent() {
+  const { addStudyTime } = useGoalStore();
+
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    };
+
+    const startTimer = () => {
+      interval = setInterval(() => {
+        addStudyTime(1);
+      }, 60000); // 1 minute
+    };
+
+    const stopTimer = () => {
+      clearInterval(interval);
+    };
+
+    if (document.visibilityState === 'visible') {
+      startTimer();
+    }
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      stopTimer();
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [addStudyTime]);
+
   const { initAuthListener, isLoading } = useAuthStore();
   const { isPremiumModalOpen, setIsPremiumModalOpen, setIsPremium } = useAppStore();
 

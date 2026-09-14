@@ -15,7 +15,7 @@ export function StreakTracker() {
     <motion.div 
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="bg-gradient-to-br from-orange-500/10 to-red-500/10 border border-orange-500/20 rounded-2xl p-6 flex items-center justify-between shadow-lg mb-8"
+      className="bg-gradient-to-br from-orange-500/10 to-red-500/10 border border-orange-500/20 rounded-2xl p-6 flex items-center justify-between shadow-lg h-full"
     >
       <div className="flex items-center gap-4">
         <div className={cn(

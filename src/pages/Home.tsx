@@ -13,6 +13,7 @@ import { GoalCompletionChart } from '../features/dashboard/GoalCompletionChart';
 import { RecentActivity } from '../features/dashboard/RecentActivity';
 import { SessionHistoryView } from '../features/dashboard/SessionHistoryView';
 import { StreakTracker } from '../features/dashboard/StreakTracker';
+import { DailyGoalTracker } from '../features/dashboard/DailyGoalTracker';
 
 export function Home() {
   const { view } = useDashboardStore();
@@ -59,7 +60,10 @@ export function Home() {
             <LibraryView key="library" />
           ) : !result ? (
             <div key="setup" className="w-full flex flex-col mt-8">
-              <StreakTracker />
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+                <StreakTracker />
+                <DailyGoalTracker />
+              </div>
               <GoalCompletionChart />
               <StudyProgress />
               <RecentActivity />

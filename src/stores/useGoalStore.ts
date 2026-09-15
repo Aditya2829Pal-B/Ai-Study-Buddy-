@@ -6,6 +6,7 @@ interface GoalState {
   dailyGoalMinutes: number;
   todayStudiedMinutes: number;
   lastActiveDate: string | null;
+  weeklyHistory: Record<string, number>;
   isLoading: boolean;
   fetchGoal: () => Promise<void>;
   updateGoal: (minutes: number) => Promise<void>;
@@ -17,6 +18,7 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   dailyGoalMinutes: 60, // Default 60 minutes
   todayStudiedMinutes: 0,
   lastActiveDate: null,
+  weeklyHistory: {},
   isLoading: false,
 
   fetchGoal: async () => {
@@ -42,6 +44,7 @@ export const useGoalStore = create<GoalState>((set, get) => ({
           dailyGoalMinutes: data.dailyGoalMinutes !== undefined ? data.dailyGoalMinutes : 60,
           todayStudiedMinutes: studiedToday,
           lastActiveDate: today,
+          weeklyHistory: data.weeklyHistory || {},
         });
 
         // If date rolled over, sync the reset to Firestore
@@ -86,13 +89,23 @@ export const useGoalStore = create<GoalState>((set, get) => ({
       newStudiedMinutes = minutes;
     }
 
-    set({ todayStudiedMinutes: newStudiedMinutes, lastActiveDate: today });
+    const newWeeklyHistory = {
+      ...state.weeklyHistory,
+      [today]: newStudiedMinutes
+    };
+
+    set({ 
+      todayStudiedMinutes: newStudiedMinutes, 
+      lastActiveDate: today,
+      weeklyHistory: newWeeklyHistory
+    });
 
     if (user) {
       try {
         await setDoc(doc(db, 'users', user.uid), {
           todayStudiedMinutes: newStudiedMinutes,
-          goalLastActiveDate: today
+          goalLastActiveDate: today,
+          weeklyHistory: newWeeklyHistory
         }, { merge: true });
       } catch (e) {
         console.error("Error adding study time:", e);
@@ -101,6 +114,6 @@ export const useGoalStore = create<GoalState>((set, get) => ({
   },
 
   clearGoalData: () => {
-    set({ dailyGoalMinutes: 60, todayStudiedMinutes: 0, lastActiveDate: null });
+    set({ dailyGoalMinutes: 60, todayStudiedMinutes: 0, lastActiveDate: null, weeklyHistory: {} });
   }
 }));

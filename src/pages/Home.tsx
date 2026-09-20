@@ -15,6 +15,7 @@ import { SessionHistoryView } from '../features/dashboard/SessionHistoryView';
 import { StreakTracker } from '../features/dashboard/StreakTracker';
 import { DailyGoalTracker } from '../features/dashboard/DailyGoalTracker';
 import { WeeklyProgressChart } from '../features/dashboard/WeeklyProgressChart';
+import { FocusAmbience } from '../features/dashboard/FocusAmbience';
 
 export function Home() {
   const { view } = useDashboardStore();
@@ -65,6 +66,7 @@ export function Home() {
                 <StreakTracker />
                 <DailyGoalTracker />
               </div>
+              <FocusAmbience />
               <WeeklyProgressChart />
               <GoalCompletionChart />
               <StudyProgress />
